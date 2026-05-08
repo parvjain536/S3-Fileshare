@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>S3 FileShare</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <!-- ═══════════════════════════════════════════════════
+       CSS  —  All styles live here
+  ════════════════════════════════════════════════════ -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0ede8;
+      --surface:   #ffffff;
+      --card:      #faf9f7;
+      --border:    #dedad3;
+      --border2:   #c8c4bb;
+      --accent:    #1a56db;
+      --accent-l:  #e0eaff;
+      --accent-d:  #1447b5;
+      --success:   #0f7b3e;
+      --success-l: #d6f5e3;
+      --danger:    #c81e1e;
+      --danger-l:  #fde8e8;
+      --warn:      #b45309;
+      --warn-l:    #fef3c7;
+      --text:      #18181b;
+      --muted:     #6b7280;
+      --sans:      'Plus Jakarta Sans', sans-serif;
+      --mono:      'JetBrains Mono', monospace;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── NAV ─────────────────────────────────────────── */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      font-size: 16px;
+    }
+
+    .nav-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .nav-status.online {
+      background: var(--success-l);
+      border-color: #86efac;
+      color: var(--success);
+    }
+
+    /* ── MAIN ────────────────────────────────────────── */
+    main {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    /* ── PAGE TITLE ──────────────────────────────────── */
+    .page-title {
+      margin-bottom: 2rem;
+    }
+
+    .page-title h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      margin-bottom: 4px;
+    }
+
+    .page-title p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* ── STATS ───────────────────────────────────────── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 2rem;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .stat-box .label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-box .value {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 500;
+    }
+
+    /* ── DROP ZONE ───────────────────────────────────── */
+    .drop-zone {
+      background: var(--surface);
+      border: 2px dashed var(--border2);
+      border-radius: 16px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      margin-bottom: 1.2rem;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-l);
+    }
+
+    .drop-zone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon { font-size: 2.2rem; display: block; margin-bottom: 10px; }
+
+    .drop-zone h3 { font-size: 15px; font-weight: 600; margin-bottom: 5px; }
+
+    .drop-zone p { font-size: 13px; color: var(--muted); }
+
+    /* ── QUEUE ───────────────────────────────────────── */
+    #queueSection { display: none; margin-bottom: 1.5rem; }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .queue-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+
+    .q-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .q-item.uploading { border-color: #93c5fd; }
+    .q-item.done      { border-color: #86efac; }
+    .q-item.error     { border-color: #fca5a5; }
+
+    .q-icon {
+      font-size: 1.4rem; width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bg); border-radius: 8px; flex-shrink: 0;
+    }
+
+    .q-meta { flex: 1; min-width: 0; }
+
+    .q-name {
+      font-size: 13px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .q-size { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+    .q-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 6px; }
+    .q-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+    .q-fill.done { background: var(--success); }
+
+    .q-tag {
+      font-family: var(--mono); font-size: 10px; font-weight: 500;
+      padding: 3px 9px; border-radius: 20px; flex-shrink: 0;
+    }
+
+    .q-tag.pending   { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+    .q-tag.uploading { background: var(--accent-l); color: var(--accent); }
+    .q-tag.done      { background: var(--success-l); color: var(--success); }
+    .q-tag.error     { background: var(--danger-l); color: var(--danger); }
+
+    /* ── BUTTONS ─────────────────────────────────────── */
+    .row-btns { display: flex; gap: 8px; }
+
+    .btn-primary {
+      background: var(--accent); color: #fff;
+      border: none; padding: 10px 20px;
+      border-radius: 8px; font-family: var(--sans);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-d); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border2); padding: 10px 16px;
+      border-radius: 8px; font-family: var(--sans);
+      font-size: 13px; cursor: pointer; transition: all 0.15s;
+    }
+    .btn-ghost:hover { border-color: var(--text); color: var(--text); }
+
+    /* ── FILES CARD ──────────────────────────────────── */
+    .files-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-top: 2rem;
+    }
+
+    .files-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .files-header span { font-size: 14px; font-weight: 600; }
+
+    .pill {
+      font-family: var(--mono); font-size: 10px; font-weight: 500;
+      background: var(--bg); border: 1px solid var(--border);
+      padding: 3px 10px; border-radius: 20px; color: var(--muted);
+    }
+
+    .file-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+    .file-row:last-child { border-bottom: none; }
+    .file-row:hover { background: var(--card); }
+
+    .f-icon {
+      font-size: 1.3rem; width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bg); border-radius: 7px; flex-shrink: 0;
+    }
+
+    .f-meta { flex: 1; min-width: 0; }
+    .f-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .f-info { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .f-btns { display: flex; gap: 6px; }
+
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 6px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--muted); font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .icon-btn:hover        { border-color: var(--accent); color: var(--accent); background: var(--accent-l); }
+    .icon-btn.del:hover    { border-color: var(--danger); color: var(--danger); background: var(--danger-l); }
+
+    .empty {
+      padding: 3rem; text-align: center;
+      color: var(--muted); font-size: 14px;
+    }
+
+    /* ── SHARE MODAL ─────────────────────────────────── */
+    .overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4); z-index: 200;
+      align-items: center; justify-content: center;
+    }
+    .overlay.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px;
+      width: 100%; max-width: 460px; margin: 1rem;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.12);
+    }
+
+    .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .modal .sub { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+    .expiry-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+
+    .exp-btn {
+      padding: 6px 14px; border-radius: 7px;
+      border: 1px solid var(--border2); background: var(--bg);
+      color: var(--muted); font-family: var(--sans);
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.12s;
+    }
+    .exp-btn.on, .exp-btn:hover {
+      border-color: var(--accent); background: var(--accent-l); color: var(--accent);
+    }
+
+    .link-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; margin-bottom: 16px;
+    }
+
+    .link-box input {
+      flex: 1; background: none; border: none; outline: none;
+      font-family: var(--mono); font-size: 11px; color: var(--accent);
+    }
+
+    .copy-btn {
+      background: var(--accent-l); border: none; border-radius: 5px;
+      padding: 4px 12px; font-family: var(--sans); font-size: 11px;
+      font-weight: 700; color: var(--accent); cursor: pointer;
+      white-space: nowrap; transition: background 0.12s;
+    }
+    .copy-btn:hover { background: #c7d7fe; }
+
+    .modal-foot { display: flex; gap: 8px; justify-content: flex-end; }
+
+    /* ── TOAST ───────────────────────────────────────── */
+    #toasts {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      display: flex; flex-direction: column; gap: 8px; z-index: 300;
+    }
+
+    .toast {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px;
+      font-size: 12px; font-weight: 500;
+      display: flex; align-items: center; gap: 8px;
+      animation: slidein 0.2s ease; max-width: 300px;
+    }
+    .toast.ok  { border-left: 3px solid var(--success); }
+    .toast.err { border-left: 3px solid var(--danger); }
+
+    @keyframes slidein {
+      from { opacity: 0; transform: translateX(30px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ── ERROR BANNER ────────────────────────────────── */
+    .error-banner {
+      background: var(--danger-l); border: 1px solid #fca5a5;
+      border-radius: 10px; padding: 12px 16px;
+      font-size: 13px; color: var(--danger);
+      margin-bottom: 1.5rem; display: none;
+    }
+
+    @media (max-width: 560px) {
+      .stats { grid-template-columns: 1fr 1fr; }
+      .page-title h1 { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════ NAV ═══════ -->
+<nav>
+  <div class="logo">
+    <div class="logo-icon">☁</div>
+    S3 FileShare
+  </div>
+  <span class="nav-status" id="navStatus">checking...</span>
+</nav>
+
+<!-- ═══════ MAIN ═══════ -->
+<main>
+
+  <div class="page-title">
+    <h1>Upload &amp; Share Files</h1>
+    <p>Files go straight to AWS S3. Generate secure expiring share links instantly.</p>
+  </div>
+
+  <!-- Error banner (shown if Flask isn't running) -->
+  <div class="error-banner" id="errBanner">
+    ⚠️ Cannot reach Flask server at <strong>localhost:5000</strong>.
+    Make sure you ran <code>python app.py</code> in your terminal.
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-box">
+      <div class="label">Files uploaded</div>
+      <div class="value" id="s-files">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Storage used</div>
+      <div class="value" id="s-storage">0 B</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Links shared</div>
+      <div class="value" id="s-links">0</div>
+    </div>
+  </div>
+
+  <!-- Drop Zone -->
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" multiple />
+    <span class="drop-icon">📂</span>
+    <h3>Drop files here, or click to browse</h3>
+    <p>Your file uploads directly to S3 — Flask only creates the URL, never stores the file</p>
+  </div>
+
+  <!-- Upload Queue -->
+  <div id="queueSection">
+    <div class="section-label">Queue</div>
+    <div class="queue-list" id="queueList"></div>
+    <div class="row-btns">
+      <button class="btn-primary" id="uploadBtn" onclick="startUpload()">⬆ Upload All</button>
+      <button class="btn-ghost" onclick="clearQueue()">Clear</button>
+    </div>
+  </div>
+
+  <!-- Files List -->
+  <div class="files-card">
+    <div class="files-header">
+      <span>Your Files</span>
+      <span class="pill" id="fileCount">0 files</span>
+    </div>
+    <div id="filesList">
+      <div class="empty">No files yet — drop some above ↑</div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══════ SHARE MODAL ═══════ -->
+<div class="overlay" id="shareModal">
+  <div class="modal">
+    <h3>🔗 Share file</h3>
+    <p class="sub">Flask will ask S3 for a pre-signed link. It expires automatically after the time you choose.</p>
+
+    <div class="section-label">Link expires after</div>
+    <div class="expiry-row">
+      <button class="exp-btn"    onclick="setExp(this, 900)">15 min</button>
+      <button class="exp-btn on" onclick="setExp(this, 3600)">1 hour</button>
+      <button class="exp-btn"    onclick="setExp(this, 86400)">24 hours</button>
+      <button class="exp-btn"    onclick="setExp(this, 604800)">7 days</button>
+    </div>
+
+    <div class="section-label">Shareable link</div>
+    <div class="link-box">
+      <input id="shareLink" type="text" readonly value="Click Generate below ↓" />
+      <button class="copy-btn" onclick="copyLink()">Copy</button>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn-ghost" onclick="closeModal()">Close</button>
+      <button class="btn-primary" onclick="generateLink()">⚡ Generate Link</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ TOASTS ═══════ -->
+<div id="toasts"></div>
+
+
+<!-- ═══════════════════════════════════════════════════
+     JAVASCRIPT  —  All browser logic lives here
+════════════════════════════════════════════════════ -->
+<script>
+  // ── CONFIG ────────────────────────────────────────────
+  // Change this if your Flask runs on a different port
+  const API = 'http://localhost:5000';
+
+  // ── STATE ─────────────────────────────────────────────
+  let queue       = [];   // files waiting to upload
+  let uploadedFiles = []; // files already on S3
+  let linksShared = 0;
+  let shareTarget = null; // which file is being shared
+  let expiry      = 3600; // default expiry 1 hour
+
+  // ── ON PAGE LOAD: check if Flask is running ───────────
+  window.addEventListener('load', async () => {
+    try {
+      const res = await fetch(`${API}/`);
+      const data = await res.json();
+      document.getElementById('navStatus').textContent = '● online';
+      document.getElementById('navStatus').className = 'nav-status online';
+      loadFilesFromS3(); // load existing files
+    } catch {
+      document.getElementById('navStatus').textContent = '○ offline';
+      document.getElementById('errBanner').style.display = 'block';
+    }
+  });
+
+  // ── LOAD FILES FROM S3 ────────────────────────────────
+  async function loadFilesFromS3() {
+    try {
+      const res = await fetch(`${API}/files`);
+      const data = await res.json();
+      uploadedFiles = data.files.map(f => ({
+        name : f.name,
+        size : f.size,
+        key  : f.key,
+        at   : new Date(f.lastModified)
+      }));
+      renderFiles();
+      updateStats();
+    } catch (e) {
+      console.log('Could not load files:', e);
+    }
+  }
+
+  // ── FILE ICONS ────────────────────────────────────────
+  function getIcon(name) {
+    const ext = name.split('.').pop().toLowerCase();
+    const map = {
+      pdf:'📄', jpg:'🖼', jpeg:'🖼', png:'🖼', gif:'🖼', webp:'🖼', svg:'🖼',
+      mp4:'🎬', mov:'🎬', avi:'🎬', mkv:'🎬',
+      mp3:'🎵', wav:'🎵', flac:'🎵',
+      zip:'📦', rar:'📦', tar:'📦', gz:'📦',
+      doc:'📝', docx:'📝', txt:'📝', md:'📝',
+      xls:'📊', xlsx:'📊', csv:'📊',
+      py:'🐍', js:'💻', html:'💻', css:'💻',
+      json:'🔧', xml:'🔧',
+    };
+    return map[ext] || '📁';
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024)        return bytes + ' B';
+    if (bytes < 1048576)     return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1073741824)  return (bytes / 1048576).toFixed(1) + ' MB';
+    return (bytes / 1073741824).toFixed(2) + ' GB';
+  }
+
+  // ── DRAG & DROP ───────────────────────────────────────
+  const dz = document.getElementById('dropZone');
+
+  dz.addEventListener('dragover', e => {
+    e.preventDefault();
+    dz.classList.add('drag-over');
+  });
+
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('drag-over');
+    addToQueue([...e.dataTransfer.files]);
+  });
+
+  document.getElementById('fileInput').addEventListener('change', e => {
+    addToQueue([...e.target.files]);
+    e.target.value = ''; // reset so same file can be added again
+  });
+
+  function addToQueue(files) {
+    files.forEach(f => {
+      queue.push({ file: f, status: 'pending', progress: 0 });
+    });
+    renderQueue();
+  }
+
+  // ── RENDER QUEUE ─────────────────────────────────────
+  function renderQueue() {
+    const section = document.getElementById('queueSection');
+    const list    = document.getElementById('queueList');
+
+    if (queue.length === 0) { section.style.display = 'none'; return; }
+    section.style.display = 'block';
+
+    list.innerHTML = queue.map(item => `
+      <div class="q-item ${item.status}">
+        <div class="q-icon">${getIcon(item.file.name)}</div>
+        <div class="q-meta">
+          <div class="q-name">${item.file.name}</div>
+          <div class="q-size">${fmtSize(item.file.size)}</div>
+          ${item.status !== 'pending' ? `
+            <div class="q-bar">
+              <div class="q-fill ${item.status === 'done' ? 'done' : ''}"
+                   style="width: ${item.progress}%"></div>
+            </div>` : ''}
+        </div>
+        <span class="q-tag ${item.status}">${item.status}</span>
+      </div>
+    `).join('');
+  }
+
+  // ── UPLOAD ALL FILES ──────────────────────────────────
+  async function startUpload() {
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+    btn.textContent = 'Uploading...';
+
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      if (item.status === 'done') continue;
+
+      item.status = 'uploading';
+      renderQueue();
+
+      try {
+        // ── STEP A: Ask Flask for a pre-signed S3 URL ──
+        const response = await fetch(
+          `${API}/upload-url` +
+          `?filename=${encodeURIComponent(item.file.name)}` +
+          `&filetype=${encodeURIComponent(item.file.type || 'application/octet-stream')}`
+        );
+        const { uploadUrl, fields, key } = await response.json();
+
+        // ── STEP B: Upload directly to S3 ─────────────
+        // We use XMLHttpRequest (not fetch) because it gives us upload progress
+        await uploadToS3(uploadUrl, fields, item.file, (percent) => {
+          item.progress = percent;
+          renderQueue();
+        });
+
+        // ── STEP C: Mark as done ───────────────────────
+        item.status   = 'done';
+        item.progress = 100;
+        renderQueue();
+
+        uploadedFiles.push({
+          name : item.file.name,
+          size : item.file.size,
+          key  : key,
+          at   : new Date()
+        });
+
+        renderFiles();
+        updateStats();
+        toast('ok', `✓ ${item.file.name} uploaded`);
+
+      } catch (err) {
+        item.status = 'error';
+        renderQueue();
+        toast('err', `✗ Failed: ${item.file.name}`);
+        console.error(err);
+      }
+    }
+
+    btn.disabled = false;
+    btn.textContent = '⬆ Upload All';
+
+    // Remove completed items from queue after 2 seconds
+    setTimeout(() => {
+      queue = queue.filter(i => i.status !== 'done');
+      renderQueue();
+    }, 2000);
+  }
+
+  // Uses XMLHttpRequest so we can track upload progress percentage
+  // Now uses POST + FormData (presigned_post) which has better CORS support
+  function uploadToS3(url, fields, file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+
+      // Add all the S3 required fields (policy, signature, key, etc.)
+      Object.entries(fields).forEach(([k, v]) => formData.append(k, v));
+
+      // File must always be the last field
+      formData.append('file', file);
+
+      const xhr = new XMLHttpRequest();
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+
+      // S3 presigned POST returns 204 (not 200) on success
+      xhr.onload  = () => (xhr.status === 200 || xhr.status === 204)
+        ? resolve()
+        : reject(new Error(`S3 returned status ${xhr.status}`));
+
+      xhr.onerror = () => reject(new Error('Network error during S3 upload'));
+
+      xhr.open('POST', url);
+      xhr.send(formData);
+    });
+  }
+
+  function clearQueue() {
+    queue = [];
+    renderQueue();
+  }
+
+  // ── RENDER FILES LIST ─────────────────────────────────
+  function renderFiles() {
+    const list  = document.getElementById('filesList');
+    const count = document.getElementById('fileCount');
+    count.textContent = `${uploadedFiles.length} file${uploadedFiles.length !== 1 ? 's' : ''}`;
+
+    if (uploadedFiles.length === 0) {
+      list.innerHTML = '<div class="empty">No files yet — drop some above ↑</div>';
+      return;
+    }
+
+    list.innerHTML = uploadedFiles.map((f, i) => `
+      <div class="file-row">
+        <div class="f-icon">${getIcon(f.name)}</div>
+        <div class="f-meta">
+          <div class="f-name">${f.name}</div>
+          <div class="f-info">${fmtSize(f.size)} · ${f.at.toLocaleTimeString()}</div>
+        </div>
+        <div class="f-btns">
+          <button class="icon-btn" title="Share link" onclick="openShareModal(${i})">🔗</button>
+          <button class="icon-btn" title="Download"   onclick="downloadFile(${i})">⬇</button>
+          <button class="icon-btn del" title="Delete" onclick="deleteFile(${i})">🗑</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function updateStats() {
+    const total = uploadedFiles.reduce((sum, f) => sum + f.size, 0);
+    document.getElementById('s-files').textContent   = uploadedFiles.length;
+    document.getElementById('s-storage').textContent = fmtSize(total);
+    document.getElementById('s-links').textContent   = linksShared;
+  }
+
+  // ── SHARE MODAL ───────────────────────────────────────
+  function openShareModal(index) {
+    shareTarget = uploadedFiles[index];
+    document.getElementById('shareLink').value = 'Click Generate below ↓';
+    document.getElementById('shareModal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('shareModal').classList.remove('open');
+    shareTarget = null;
+  }
+
+  function setExp(btn, seconds) {
+    expiry = seconds;
+    document.querySelectorAll('.exp-btn').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+  }
+
+  async function generateLink() {
+    if (!shareTarget) return;
+    try {
+      const res  = await fetch(`${API}/share-url?key=${encodeURIComponent(shareTarget.key)}&expires=${expiry}`);
+      const data = await res.json();
+      document.getElementById('shareLink').value = data.url;
+      linksShared++;
+      updateStats();
+    } catch {
+      toast('err', 'Could not reach Flask. Is python app.py running?');
+    }
+  }
+
+  function copyLink() {
+    const val = document.getElementById('shareLink').value;
+    navigator.clipboard.writeText(val).then(() => toast('ok', '✓ Link copied!'));
+  }
+
+  async function downloadFile(index) {
+    const f = uploadedFiles[index];
+    try {
+      const res  = await fetch(`${API}/share-url?key=${encodeURIComponent(f.key)}&expires=300`);
+      const data = await res.json();
+      window.open(data.url, '_blank');
+    } catch {
+      toast('err', 'Could not reach Flask server');
+    }
+  }
+
+  async function deleteFile(index) {
+    const f = uploadedFiles[index];
+    if (!confirm(`Delete "${f.name}" from S3?`)) return;
+    try {
+      await fetch(`${API}/delete?key=${encodeURIComponent(f.key)}`, { method: 'DELETE' });
+      uploadedFiles.splice(index, 1);
+      renderFiles();
+      updateStats();
+      toast('ok', `✓ ${f.name} deleted from S3`);
+    } catch {
+      toast('err', 'Delete failed — is Flask running?');
+    }
+  }
+
+  // ── TOAST NOTIFICATIONS ───────────────────────────────
+  function toast(type, message) {
+    const container = document.getElementById('toasts');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = message;
+    container.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+</script>
+
+</body>
+</html>
